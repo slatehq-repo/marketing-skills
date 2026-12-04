@@ -1,0 +1,32 @@
+name: Rebuild slatehq.com
+
+# Rebuilds the website after skills change on main, so slatehq.com/skills shows them.
+# Needs repository secrets holding Cloudflare Pages deploy hook URLs (keep them secret):
+#   SITE_DEPLOY_HOOK          the production site
+#   SITE_DEPLOY_HOOK_STAGING  optional: the staging site
+# Without the secrets the job does nothing.
+
+on:
+  push:
+    branches: [main]
+    paths: ["skills/**", "catalog.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the deploy hooks
+        env:
+          HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+          HOOK_STAGING: ${{ secrets.SITE_DEPLOY_HOOK_STAGING }}
+        run: |
+          called=0
+          for url in "$HOOK" "$HOOK_STAGING"; do
+            [ -z "$url" ] && continue
+            curl -fsS -o /dev/null -X POST "$url" && called=$((called + 1))
+          done
+          echo "Deploy hooks called: $called"

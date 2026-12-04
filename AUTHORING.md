@@ -13,7 +13,7 @@ skill-library/
 
 - `<slug>` is the skill's `name`: lowercase letters, numbers and single hyphens, at most 64 characters, the same as the folder name.
 - `SKILL.md` between 700 and 2,200 words. Put anything longer (a 40-point checklist, a full template, worked examples) in `references/` and tell the agent when to read it.
-- No scripts, no binaries, no images. Plain Markdown only.
+- No scripts, no binaries, no images. Plain Markdown only: the checker rejects any other file in a skill's folder.
 
 ## 2. Frontmatter (copy exactly, fill the values)
 
@@ -40,6 +40,7 @@ metadata:
 - **compatibility** (max 500 characters): plain statement of what the agent needs. `none` → "Any AI agent. Web search helps but is optional." or similar.
 - **metadata** values are all quoted strings. `requires` is exactly one of `none` (works in any agent as is), `data` (needs data the agent doesn't have; Slate includes it) or `slate` (needs data or actions only Slate has). `data-needed` says what to connect outside Slate; write "None" for `none` and "Slate" for `slate`. Add `slate-roadmap: "webdata"` when the skill's Slate version waits for public-web data Slate hasn't released yet.
 - `title` is the H1. Sentence case ("Keyword research", not "Keyword Research").
+- **Authorship.** Slate's own skills use `author: "Slate"`. A community skill names its author (`author: "Jane Doe"` or a GitHub handle) and adds `source-license`, the licence of the original: `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause` or `CC-BY-4.0` (others can't be accepted). When it came from a repository, add `source-repo` (`https://github.com/<owner>/<repo>/…`). Whatever the original's licence, every file in this library is published under MIT.
 
 ## 3. Body: fixed headings, in this order
 

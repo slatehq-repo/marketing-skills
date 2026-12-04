@@ -1,9 +1,12 @@
 """Check skills against AUTHORING.md.
 
-Usage: python3 -I skill-library/scripts/check.py [slug ...]   (no slugs = every skill)
+Usage: python3 scripts/check.py [skill-name ...]   (no names = every skill)
 Exit code 1 when any skill has an error. Warnings don't fail.
-Optional private inputs, used only when present next to this repo: a plan file and lists of names and
-patterns that must not appear in public skills.
+
+Maintainers can add private checks with two optional environment variables:
+  SKILLS_PLAN         a TSV plan (category, slug, mode, status columns) the skills must match
+  SKILLS_PRIVATE_DIR  a folder with internal-names.txt and internal-patterns.txt (one entry per line):
+                      words and regular expressions that must never appear in a public skill
 """
 import csv
 import os
@@ -12,30 +15,40 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = os.path.join(ROOT, 'skills')
-REPO = os.path.dirname(ROOT)
-PLAN = os.path.join(REPO, 'reports', 'slate-skills-catalog.tsv')
-INTERNAL = os.path.join(REPO, 'reports', 'skills-research', 'internal-names.txt')
-PATTERNS = os.path.join(REPO, 'reports', 'skills-research', 'internal-patterns.txt')
+PLAN = os.environ.get('SKILLS_PLAN', '')
+PRIVATE = os.environ.get('SKILLS_PRIVATE_DIR', '')
 
+CATEGORIES = [
+    'AI visibility (AEO/GEO)', 'SEO: keywords and strategy', 'SEO: technical', 'SEO: on-page and content optimisation',
+    'SEO: links and authority', 'SEO: local, ecommerce and programmatic', 'Marketing strategy and planning', 'Content strategy',
+    'Content production', 'Copywriting and messaging', 'Brand and positioning', 'Competitive and market intelligence',
+    'Customer research and voice of customer', 'Product marketing and launches', 'Email and lifecycle',
+    'Social media and community', 'Paid media', 'CRO and experimentation', 'Analytics and reporting',
+    'Sales enablement, ABM and outbound', 'PR, communications and reputation', 'Video, podcast and creative',
+    'Events, partnerships and affiliates', 'Growth and pricing', 'Marketing operations and automation', 'Agency operations',
+]
 HEADINGS = ['When to use', 'What you need', 'Data and tools', 'Procedure', 'Output', 'Quality checks', 'Common mistakes', 'Related skills']
 OPTIONAL = {'Decision rules', 'Examples'}
 META_KEYS = ['title', 'category', 'requires', 'data-needed', 'slate-tools', 'homepage', 'author', 'version']
+# Licences a community skill's original may carry. Every file in this library is published under MIT.
+SOURCE_LICENSES = {'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'CC-BY-4.0'}
 BANNED = ['leverage', 'robust', 'seamless', 'unlock', 'delve', 'elevate', 'game-changer', 'game changer', 'supercharge', 'in today\'s']
 MODE = {'Any': 'none', 'Any+data': 'data', 'Slate': 'slate'}
 REGISTER = 'https://app.slatehq.ai/register'
 LOGIN = 'https://app.slatehq.ai/login'
 MCP_URL = 'https://api.slatehq.ai/slate-mcp-server/mcp'
 
+
+def lines(path):
+    return [l.rstrip('\n') for l in open(path) if l.strip()] if path and os.path.exists(path) else []
+
+
 plan = {}
-if os.path.exists(PLAN):
+if PLAN and os.path.exists(PLAN):
     for r in csv.DictReader(open(PLAN), delimiter='\t'):
         plan[r['slug']] = r
-internal = []
-if os.path.exists(INTERNAL):
-    internal = [l.strip() for l in open(INTERNAL) if l.strip()]
-patterns = []
-if os.path.exists(PATTERNS):
-    patterns = [l.rstrip('\n') for l in open(PATTERNS) if l.strip()]
+internal = [l.strip() for l in lines(os.path.join(PRIVATE, 'internal-names.txt'))] if PRIVATE else []
+patterns = lines(os.path.join(PRIVATE, 'internal-patterns.txt')) if PRIVATE else []
 
 
 def parse(text):
@@ -94,6 +107,8 @@ def check(slug):
     for k in META_KEYS:
         if not meta.get(k):
             errs.append(f'metadata.{k} missing')
+    if meta.get('category') and meta.get('category') not in CATEGORIES:
+        errs.append(f'metadata.category {meta.get("category")!r} is not one of the library categories')
     req = meta.get('requires')
     if req not in ('none', 'data', 'slate'):
         errs.append(f'metadata.requires {req!r}')
@@ -103,12 +118,18 @@ def check(slug):
         errs.append('metadata.data-needed must be "None" for requires: none')
     if meta.get('homepage') != f'https://slatehq.com/skills/{slug}':
         errs.append('metadata.homepage wrong')
-    if meta.get('author') != 'Slate':
-        errs.append('metadata.author must be Slate')
+    # authorship: Slate's own skills, or community skills that credit their author and source licence
+    author = meta.get('author', '')
+    if author and author != 'Slate':
+        if meta.get('source-license') not in SOURCE_LICENSES:
+            errs.append(f'community skill: metadata.source-license must be one of {sorted(SOURCE_LICENSES)}')
+    src = meta.get('source-repo')
+    if src and not re.fullmatch(r'https://github\.com/[\w.-]+/[\w.-]+(/[\w./-]*)?', src):
+        errs.append('metadata.source-repo must be a https://github.com/<owner>/<repo> URL')
+    if author == 'Slate' and (src or meta.get('source-license')):
+        errs.append('source-repo and source-license are only for community skills')
     roadmap = meta.get('slate-roadmap') == 'webdata'
     p = plan.get(slug)
-    if plan and not p:
-        warns.append('not in the plan')
     if p:
         if meta.get('category') != p['category']:
             errs.append(f'category {meta.get("category")!r} != plan {p["category"]!r}')
@@ -161,26 +182,32 @@ def check(slug):
     for n in internal:
         if re.search(r'(?<![\w/])' + re.escape(n) + r'(?![\w])', text):
             errs.append(f'internal name: {n}')
-    if 'lorem' in text.lower():
-        errs.append('forbidden text: lorem')
     for pat in patterns:
         if re.search(pat, text):
             errs.append(f'private pattern: {pat!r}')
+    if 'lorem' in low:
+        errs.append('forbidden text: lorem')
     for m in re.finditer(r'\b[a-z_]+\.py\b', text):
         errs.append(f'source file name: {m.group(0)!r}')
     for bad in ['TODO', 'TBD', 'FIXME']:
         if re.search(r'\b' + bad + r'\b', text):
             errs.append(f'forbidden text: {bad!r}')
-    if '🙂' in text or re.search('[\U0001F300-\U0001FAFF]', text):
+    if re.search('[\U0001F300-\U0001FAFF]', text):
         errs.append('emoji')
+    # Markdown only: no scripts or other files inside a skill
+    for root, _, files in os.walk(os.path.join(SKILLS, slug)):
+        for f in files:
+            rel = os.path.relpath(os.path.join(root, f), os.path.join(SKILLS, slug))
+            if rel != 'SKILL.md' and not re.fullmatch(r'references/[\w.-]+\.md', rel):
+                errs.append(f'unexpected file {rel} (only SKILL.md and references/*.md)')
     # links to references and sibling skills
     for ref in re.findall(r'references/[\w.-]+\.md', text):
         if not os.path.exists(os.path.join(SKILLS, slug, ref)):
             errs.append(f'missing {ref}')
-    rel = body.split('## Related skills', 1)[-1]
-    for s in re.findall(r'`([a-z0-9]+(?:-[a-z0-9]+)+)`', rel):
-        if plan and s not in plan:
-            warns.append(f'related skill not in plan: {s}')
+    rel_section = body.split('## Related skills', 1)[-1]
+    for s in re.findall(r'`([a-z0-9]+(?:-[a-z0-9]+)+)`', rel_section):
+        if not os.path.isfile(os.path.join(SKILLS, s, 'SKILL.md')):
+            warns.append(f'related skill not in the library: {s}')
     return errs, warns
 
 
