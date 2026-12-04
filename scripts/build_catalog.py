@@ -1,6 +1,6 @@
 """Build catalog.json and the skill table in README.md from skills/*/SKILL.md.
 
-Usage: python3 -I skill-library/scripts/build_catalog.py
+Usage: python3 scripts/build_catalog.py
 catalog.json is what slatehq.com/skills and agents read: one entry per skill with its frontmatter, the intro
 ("what it is"), and the "What you need" and "Output" sections. README.md gets the table between the
 <!-- skills:start --> and <!-- skills:end --> markers.
@@ -11,17 +11,9 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check import ROOT, SKILLS, parse  # noqa: E402
+from check import CATEGORIES, ROOT, SKILLS, parse  # noqa: E402
 
-CATEGORY_ORDER = [
-    'AI visibility (AEO/GEO)', 'SEO: keywords and strategy', 'SEO: technical', 'SEO: on-page and content optimisation',
-    'SEO: links and authority', 'SEO: local, ecommerce and programmatic', 'Marketing strategy and planning', 'Content strategy',
-    'Content production', 'Copywriting and messaging', 'Brand and positioning', 'Competitive and market intelligence',
-    'Customer research and voice of customer', 'Product marketing and launches', 'Email and lifecycle',
-    'Social media and community', 'Paid media', 'CRO and experimentation', 'Analytics and reporting',
-    'Sales enablement, ABM and outbound', 'PR, communications and reputation', 'Video, podcast and creative',
-    'Events, partnerships and affiliates', 'Growth and pricing', 'Marketing operations and automation', 'Agency operations',
-]
+CATEGORY_ORDER = CATEGORIES
 REQUIRES_LABEL = {'none': 'Any agent', 'data': 'Needs live data (in Slate)', 'slate': 'Requires Slate'}
 
 
@@ -52,6 +44,10 @@ def entry(slug):
         'slateRoadmap': meta.get('slate-roadmap') or None,
         'homepage': meta.get('homepage'),
         'version': meta.get('version'),
+        'author': meta.get('author'),
+        'community': meta.get('author') != 'Slate',
+        'sourceRepo': meta.get('source-repo') or None,
+        'sourceLicense': meta.get('source-license') or None,
         'license': fm.get('license'),
         'path': f'skills/{slug}/SKILL.md',
         'references': refs,
@@ -73,10 +69,11 @@ def main():
         group = [e for e in items if e['category'] == cat]
         if not group:
             continue
-        lines += [f'### {cat}', '', '| Skill | What it does | Runs in |', '|---|---|---|']
+        lines += [f'### {cat}', '', '| Skill | What it does | Runs in | By |', '|---|---|---|---|']
         for e in group:
             what = e['description'].split('. Use when')[0].rstrip('.')
-            lines.append(f"| [{e['title']}](skills/{e['slug']}/SKILL.md) | {what}. | {REQUIRES_LABEL.get(e['requires'], '')} |")
+            by = f"[{e['author']}]({e['sourceRepo']})" if e['sourceRepo'] else e['author']
+            lines.append(f"| [{e['title']}](skills/{e['slug']}/SKILL.md) | {what}. | {REQUIRES_LABEL.get(e['requires'], '')} | {by} |")
         lines.append('')
     readme = os.path.join(ROOT, 'README.md')
     text = open(readme).read()
