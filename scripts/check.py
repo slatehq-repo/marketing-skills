@@ -43,6 +43,9 @@ def lines(path):
     return [l.rstrip('\n') for l in open(path) if l.strip()] if path and os.path.exists(path) else []
 
 
+# Names the website uses for its own pages under slatehq.com/skills/
+RESERVED = {'submit'}
+
 plan = {}
 if PLAN and os.path.exists(PLAN):
     for r in csv.DictReader(open(PLAN), delimiter='\t'):
@@ -94,6 +97,8 @@ def check(slug):
         errs.append(f'name {fm.get("name")!r} != folder {slug!r}')
     if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', slug) or len(slug) > 64:
         errs.append('bad slug')
+    if slug in RESERVED:
+        errs.append(f'{slug!r} is reserved: slatehq.com/skills/{slug} is a page of the website')
     d = fm.get('description', '')
     if not d or len(d) > 1024:
         errs.append(f'description length {len(d)} (1-1024)')

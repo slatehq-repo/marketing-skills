@@ -4,7 +4,7 @@ Built a marketing skill that works? Share it here. Approved skills are published
 
 ## Two ways to submit
 
-1. **On slatehq.com** (no GitHub account needed): paste the skill's text or give a link to its GitHub repository. Submissions are reviewed privately; nothing is public until it's approved. *The submission form is coming soon. Until then, use a pull request.*
+1. **On slatehq.com** (no GitHub account needed): [slatehq.com/skills/submit](https://slatehq.com/skills/submit). Paste the skill's text or give a link to it on GitHub. Submissions are reviewed privately; nothing is public until it's approved.
 2. **A pull request to this repository:** add `skills/<skill-name>/SKILL.md` (and `references/*.md` if it needs them). Pull requests are public from the start.
 
 ## What we accept
@@ -20,10 +20,10 @@ Built a marketing skill that works? Share it here. Approved skills are published
 
 1. We check the licence, safety, quality and overlap with existing skills.
 2. If it's accepted, we bring it into the library's format ([AUTHORING.md](AUTHORING.md)): fixed sections, honest data requirements, the house writing style. The method stays yours.
-3. You see the final version in a pull request before it's merged.
+3. A pull request: you see the final version in it before it's merged. The form: we email you when it's published.
 4. After the merge it appears on slatehq.com/skills once the site rebuilds.
 
-If it isn't accepted, we tell you why.
+If it isn't accepted, we tell you why (on your pull request, or by email).
 
 ## Credit and licence
 
